@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Admin — Catálogo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="topbar admin-header">
+  <div>
+    <h1>Panel admin</h1>
+    <p>Solo tú deberías tener este link</p>
+  </div>
+  <button class="btn secondary" id="logoutBtn" style="display:none">Salir</button>
+</div>
+
+<main>
+  <div class="login-box" id="loginBox">
+    <h1>Iniciar sesión</h1>
+    <p style="color:var(--text-dim);font-size:13px;margin-top:0">Usa el correo y contraseña que creaste en Firebase Authentication.</p>
+    <div class="field"><label>Correo</label><input type="email" id="email" autocomplete="username"></div>
+    <div class="field"><label>Contraseña</label><input type="password" id="password" autocomplete="current-password"></div>
+    <div class="err" id="loginErr"></div>
+    <button class="btn" id="loginBtn" style="width:100%">Entrar</button>
+  </div>
+
+  <div id="appBox" style="display:none">
+    <div class="config-card">
+      <h3>Número de WhatsApp</h3>
+      <div class="field">
+        <label>Con código de país, sin + ni espacios (ej. 56912345678)</label>
+        <input type="text" id="whatsappInput" placeholder="56912345678">
+      </div>
+      <button class="btn secondary" id="saveConfigBtn">Guardar número</button>
+      <div class="ok-msg" id="configMsg"></div>
+    </div>
+
+    <div id="productList"></div>
+
+    <div class="edit-card add-card">
+      <button class="btn" id="addBtn">+ Agregar modelo</button>
+    </div>
+  </div>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {
+  getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {
+  getFirestore, collection, onSnapshot, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, query, orderBy
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { firebaseConfig, TALLAS } from "./firebase-config.js";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const loginBox = document.getElementById('loginBox');
+const appBox = document.getElementById('appBox');
+const logoutBtn = document.getElementById('logoutBtn');
+const loginErr = document.getElementById('loginErr');
+
+document.getElementById('loginBtn').addEventListener('click', async () => {
+  loginErr.textContent = '';
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+  } catch (e) {
+    loginErr.textContent = 'No se pudo entrar: revisa correo y contraseña.';
+  }
+});
+logoutBtn.addEventListener('click', () => signOut(auth));
+
+onAuthStateChanged(auth, (user) => {
+  loginBox.style.display = user ? 'none' : '';
+  appBox.style.display = user ? '' : 'none';
+  logoutBtn.style.display = user ? '' : 'none';
+  if (user) initApp();
+});
+
+let initialized = false;
+function initApp(){
+  if (initialized) return;
+  initialized = true;
+  loadConfig();
+  listenProducts();
+}
+
+// ---- Config (número de WhatsApp) ----
+async function loadConfig(){
+  const snap = await getDoc(doc(db, "config", "general"));
+  document.getElementById('whatsappInput').value = snap.exists() ? (snap.data().whatsappNumber || '') : '';
+}
+document.getElementById('saveConfigBtn').addEventListener('click', async () => {
+  const val = document.getElementById('whatsappInput').value.trim();
+  await setDoc(doc(db, "config", "general"), { whatsappNumber: val }, { merge: true });
+  const msg = document.getElementById('configMsg');
+  msg.textContent = 'Guardado ✓';
+  setTimeout(() => msg.textContent = '', 2000);
+});
+
+// ---- Productos ----
+const productList = document.getElementById('productList');
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+function listenProducts(){
+  onSnapshot(query(collection(db, "productos"), orderBy("nombre")), (snap) => {
+    const productos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    productList.innerHTML = productos.map(p => cardHtml(p)).join('');
+  });
+}
+
+function cardHtml(p){
+  const fotos = p.fotos || ["", "", ""];
+  const fotosHtml = [0,1,2].map(i => `
+    <input type="text" placeholder="URL foto ${i+1} (ej. de imgur.com)" value="${esc(fotos[i]||'')}" data-foto="${i}">
+  `).join('');
+  const tallasHtml = TALLAS.map(t => `
+    <div class="talla-field">
+      <label>${t}</label>
+      <input type="number" min="0" step="1" value="${(p.tallas && p.tallas[String(t)]) || 0}" data-talla="${t}">
+    </div>
+  `).join('');
+  return `
+    <div class="edit-card" data-id="${esc(p.id)}">
+      <input class="nombre-input" type="text" value="${esc(p.nombre||'')}" data-nombre placeholder="Nombre del modelo">
+      <div class="foto-row">${fotosHtml}</div>
+      <div class="tallas-grid">${tallasHtml}</div>
+      <div class="card-actions">
+        <button class="btn" data-action="save">Guardar</button>
+        <button class="btn danger" data-action="delete">Eliminar modelo</button>
+        <span class="ok-msg" data-msg></span>
+      </div>
+    </div>`;
+}
+
+productList.addEventListener('click', async (e) => {
+  const card = e.target.closest('.edit-card');
+  if (!card) return;
+  const id = card.dataset.id;
+  const action = e.target.dataset.action;
+  if (action === 'save'){
+    const nombre = card.querySelector('[data-nombre]').value.trim();
+    const fotos = [...card.querySelectorAll('[data-foto]')].map(i => i.value.trim());
+    const tallas = {};
+    card.querySelectorAll('[data-talla]').forEach(i => { tallas[i.dataset.talla] = Number(i.value) || 0; });
+    await updateDoc(doc(db, "productos", id), { nombre, fotos, tallas });
+    const msg = card.querySelector('[data-msg]');
+    msg.textContent = 'Guardado ✓';
+    setTimeout(() => msg.textContent = '', 2000);
+  }
+  if (action === 'delete'){
+    if (confirm('¿Eliminar este modelo del catálogo? No se puede deshacer.')){
+      await deleteDoc(doc(db, "productos", id));
+    }
+  }
+});
+
+document.getElementById('addBtn').addEventListener('click', async () => {
+  const tallas = {};
+  TALLAS.forEach(t => tallas[t] = 0);
+  await addDoc(collection(db, "productos"), {
+    nombre: "Nuevo modelo",
+    fotos: ["", "", ""],
+    tallas
+  });
+});
+</script>
+</body>
+</html>

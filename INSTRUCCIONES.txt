@@ -1,0 +1,90 @@
+CATÁLOGO DE ZAPATILLAS — GUÍA DE PUBLICACIÓN
+=============================================
+
+Esta carpeta tiene una app real: un catálogo público (index.html) que
+cualquiera puede ver sin cuenta, y un panel privado (admin.html) donde
+tú cargas fotos y stock. Los datos viven en Firebase (gratis) y se
+actualizan solos en el catálogo apenas los guardas en el admin.
+
+No necesitas saber programar para seguir estos pasos — son todos clics
+en páginas web. Tampoco necesitas usar la Terminal.
+
+
+PARTE 1 — Crear el proyecto de Firebase (una sola vez)
+-------------------------------------------------------
+1. Entra a https://console.firebase.google.com con tu cuenta de Google.
+2. "Crear un proyecto" → ponle un nombre (ej. "catalogo-zapatillas") →
+   sigue los pasos (puedes dejar Google Analytics desactivado) → Crear.
+3. En el menú izquierdo: "Compilación" → "Firestore Database" → "Crear
+   base de datos" → modo producción → elige una ubicación (cualquiera
+   cercana a Chile, ej. southamerica-east1) → Habilitar.
+4. En el menú izquierdo: "Compilación" → "Authentication" → "Comenzar"
+   → en "Proveedores de acceso" activa "Correo electrónico/contraseña".
+   Luego pestaña "Users" → "Add user" → crea TU usuario admin (el
+   correo y contraseña con los que vas a entrar al panel).
+5. Click en el ícono ⚙️ (arriba, junto a "Descripción general del
+   proyecto") → "Configuración del proyecto". Abajo, en "Tus apps",
+   click en el ícono "</>" (Web) → ponle un apodo → "Registrar app".
+   Te va a mostrar un bloque de código con "const firebaseConfig = {...}".
+   Copia esos valores.
+6. Abre el archivo firebase-config.js de esta carpeta y reemplaza los
+   valores de ejemplo por los que copiaste. Guarda el archivo.
+7. En Firestore Database → pestaña "Reglas": borra lo que hay y pega el
+   contenido completo del archivo firestore.rules de esta carpeta →
+   "Publicar".
+
+
+PARTE 2 — Publicar los archivos en internet (gratis, con GitHub Pages)
+-----------------------------------------------------------------------
+1. Crea una cuenta gratis en https://github.com (si no tienes una).
+2. Arriba a la derecha, el "+" → "New repository". Nombre: por ejemplo
+   "catalogo-zapatillas". Que sea "Public". Crear repositorio.
+3. En la página del repo: "uploading an existing file" (o el botón
+   "Add file" → "Upload files"). Arrastra TODOS los archivos de esta
+   carpeta (index.html, admin.html, styles.css, firebase-config.js —
+   ya con tus datos — y firestore.rules). "Commit changes".
+4. Ve a la pestaña "Settings" del repo → menú "Pages" (a la izquierda)
+   → en "Branch" elige "main" y carpeta "/ (root)" → "Save".
+5. Espera 1-2 minutos y recarga esa misma página: va a mostrar el link
+   público, algo como:
+   https://TU-USUARIO.github.io/catalogo-zapatillas/
+   Ese es el link del CATÁLOGO que le mandas a tus clientes.
+6. El panel admin queda en esa misma dirección + "admin.html", ej.:
+   https://TU-USUARIO.github.io/catalogo-zapatillas/admin.html
+   Ese NO se lo mandes a nadie — solo tú lo usas, y pide tu correo y
+   contraseña de Firebase para entrar.
+
+
+PARTE 3 — Cargar tus modelos
+------------------------------
+1. Abre tu link de admin.html → inicia sesión con tu correo/contraseña.
+2. Arriba, pon tu número de WhatsApp (con código de país, sin + ni
+   espacios, ej. 56912345678) → "Guardar número".
+3. "+ Agregar modelo" por cada zapatilla. En cada bloque:
+   - Escribe el nombre del modelo.
+   - Pega el link de hasta 3 fotos (ver más abajo cómo conseguirlas).
+   - Pon la cantidad real en cada talla (0 si no tienes).
+   - "Guardar".
+4. Cuando vendas un par: entra al admin, baja esa cantidad (o ponla en
+   0) y "Guardar". El catálogo público cambia solo, al instante.
+
+
+¿De dónde saco el link de cada foto?
+--------------------------------------
+Sube tus fotos a https://imgur.com/upload (gratis, no pide cuenta),
+y una vez subida, clic derecho sobre la imagen → "Copiar dirección de
+la imagen" (o el botón compartir → "Direct link"). Ese es el link que
+pegas en el admin. (También funciona un link público de Google Drive o
+de cualquier sitio donde la imagen quede visible directamente.)
+
+
+Si quieres otro rango de tallas (ej. agregar 46, o medias tallas)
+--------------------------------------------------------------------
+Abre firebase-config.js y edita la lista TALLAS. Vuelve a subir ese
+archivo a GitHub (Add file → Upload files, reemplaza el existente).
+
+
+¿Dudas o se traba algo?
+--------------------------
+Vuelve a esta conversación y cuéntame en qué paso quedaste — puedo
+ayudarte a revisar la configuración o ajustar el diseño.

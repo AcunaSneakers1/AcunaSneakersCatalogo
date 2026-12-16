@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Catálogo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="topbar">
+  <h1>NACHO SNEAKERS</h1>
+  <p>Toca una talla disponible para agregarla a tu pedido</p>
+</div>
+
+<main id="feed">
+  <div class="status-msg" id="statusMsg">Cargando catálogo…</div>
+</main>
+
+<button class="cart-fab" id="cartFab" style="display:none">
+  🛒 Mi pedido <span class="count" id="cartCount">0</span>
+</button>
+
+<div class="sheet-backdrop" id="backdrop"></div>
+<div class="sheet" id="sheet">
+  <div class="sheet-head">
+    <h3>Tu pedido</h3>
+    <button id="closeSheet" aria-label="Cerrar">✕</button>
+  </div>
+  <div class="sheet-list" id="sheetList"></div>
+  <div class="sheet-foot">
+    <button class="send-btn" id="sendBtn" disabled>📲 Enviar pedido por WhatsApp</button>
+    <div class="foot-note">Se abre WhatsApp con el detalle de tu pedido ya escrito</div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getFirestore, collection, onSnapshot, doc, query, orderBy } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { firebaseConfig, TALLAS } from "./firebase-config.js";
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+let PRODUCTOS = [];     // [{id, nombre, fotos:[...], tallas:{...}}]
+let WHATSAPP_NUMBER = ""; // viene de Firestore: config/general.whatsappNumber
+let cart = [];           // [{id, nombre, talla}]
+
+const feed = document.getElementById('feed');
+const statusMsg = document.getElementById('statusMsg');
+const cartFab = document.getElementById('cartFab');
+const cartCount = document.getElementById('cartCount');
+const sheetList = document.getElementById('sheetList');
+const sendBtn = document.getElementById('sendBtn');
+const sheet = document.getElementById('sheet');
+const backdrop = document.getElementById('backdrop');
+
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+function render(){
+  if (PRODUCTOS.length === 0){
+    feed.innerHTML = '';
+    statusMsg.style.display = '';
+    statusMsg.textContent = 'Todavía no hay modelos cargados.';
+    feed.appendChild(statusMsg);
+    return;
+  }
+  statusMsg.style.display = 'none';
+  feed.innerHTML = PRODUCTOS.map(p => {
+    const fotosHtml = [0,1,2].map(i => {
+      const url = (p.fotos && p.fotos[i]) ? p.fotos[i] : '';
+      return url
+        ? `<div class="photo"><img src="${esc(url)}" loading="lazy" alt="${esc(p.nombre)}" onerror="this.parentElement.textContent='📷'"></div>`
+        : `<div class="photo">📷</div>`;
+    }).join('');
+    const sizesHtml = TALLAS.map(t => {
+      const stock = (p.tallas && p.tallas[String(t)]) || 0;
+      const ok = stock > 0;
+      const added = cart.some(c => c.id===p.id && c.talla===String(t));
+      return `<button class="size-pill ${ok?'ok':'no'} ${added?'added':''}" data-id="${esc(p.id)}" data-t="${t}" ${ok?'':'disabled'}>${t}</button>`;
+    }).join('');
+    return `<div class="card"><h2>${esc(p.nombre)}</h2><div class="photos">${fotosHtml}</div><div class="sizes">${sizesHtml}</div></div>`;
+  }).join('');
+}
+
+onSnapshot(query(collection(db, "productos"), orderBy("nombre")), (snap) => {
+  PRODUCTOS = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  render();
+}, (err) => {
+  statusMsg.style.display = '';
+  statusMsg.textContent = 'No se pudo cargar el catálogo. Intenta de nuevo más tarde.';
+  console.error(err);
+});
+
+onSnapshot(doc(db, "config", "general"), (snap) => {
+  WHATSAPP_NUMBER = snap.exists() ? (snap.data().whatsappNumber || "") : "";
+});
+
+feed.addEventListener('click', (e) => {
+  const btn = e.target.closest('.size-pill.ok');
+  if (!btn) return;
+  const id = btn.dataset.id, talla = btn.dataset.t;
+  const prod = PRODUCTOS.find(p => p.id === id);
+  if (!prod) return;
+  const idx = cart.findIndex(c => c.id===id && c.talla===talla);
+  if (idx === -1) cart.push({ id, nombre: prod.nombre, talla });
+  else cart.splice(idx,1);
+  render();
+  renderCart();
+});
+
+function renderCart(){
+  cartFab.style.display = PRODUCTOS.length ? 'flex' : 'none';
+  cartCount.textContent = cart.length;
+  if (cart.length === 0){
+    sheetList.innerHTML = '<div class="empty">Todavía no agregaste ninguna talla</div>';
+    sendBtn.disabled = true;
+  } else {
+    sheetList.innerHTML = cart.map((c,i) => `
+      <div class="sheet-item">
+        <div class="meta"><b>${esc(c.nombre)}</b><span>Talla ${esc(c.talla)}</span></div>
+        <button data-i="${i}" aria-label="Quitar">✕</button>
+      </div>`).join('');
+    sendBtn.disabled = !WHATSAPP_NUMBER;
+  }
+}
+
+sheetList.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-i]');
+  if (!btn) return;
+  cart.splice(+btn.dataset.i, 1);
+  render();
+  renderCart();
+});
+
+function openSheet(){ sheet.classList.add('open'); backdrop.classList.add('open'); }
+function closeSheetFn(){ sheet.classList.remove('open'); backdrop.classList.remove('open'); }
+cartFab.addEventListener('click', openSheet);
+document.getElementById('closeSheet').addEventListener('click', closeSheetFn);
+backdrop.addEventListener('click', closeSheetFn);
+
+sendBtn.addEventListener('click', () => {
+  if (cart.length === 0 || !WHATSAPP_NUMBER) return;
+  const lineas = cart.map(c => `• ${c.nombre} — talla ${c.talla}`).join('\n');
+  const msg = `Hola! Quiero consultar por:\n${lineas}\n\n¿Están disponibles?`;
+  const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
+  window.open(url, '_blank', 'noopener');
+});
+
+renderCart();
+</script>
+</body>
+</html>
