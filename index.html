@@ -70,7 +70,7 @@ function render(){
   }
   statusMsg.style.display = 'none';
   feed.innerHTML = PRODUCTOS.map(p => {
-    const fotosHtml = [0,1,2].map(i => {
+    const fotosHtml = [0,1,2,3].map(i => {
       const url = (p.fotos && p.fotos[i]) ? p.fotos[i] : '';
       return url
         ? `<div class="photo"><img src="${esc(url)}" loading="lazy" alt="${esc(p.nombre)}" onerror="this.parentElement.textContent='📷'"></div>`
