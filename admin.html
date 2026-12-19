@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Admin — Catálogo</title>
+<title>Admin — Acuna Sneakers</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -120,7 +120,7 @@ function listenProducts(){
 
 function cardHtml(p){
   const fotos = p.fotos || ["", "", "", ""];
-  const fotosHtml = [0,1,2,3].map(i => `` `
+  const fotosHtml = [0,1,2,3].map(i => `
     <input type="text" placeholder="URL foto ${i+1} (ej. de imgur.com)" value="${esc(fotos[i]||'')}" data-foto="${i}">
   `).join('');
   const tallasHtml = TALLAS.map(t => `
