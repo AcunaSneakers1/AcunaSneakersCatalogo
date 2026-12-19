@@ -165,10 +165,12 @@ productList.addEventListener('click', async (e) => {
 });
 
 document.getElementById('addBtn').addEventListener('click', async () => {
+  const nombre = prompt('¿Cómo se llama el nuevo modelo?');
+  if (!nombre || !nombre.trim()) return;
   const tallas = {};
   TALLAS.forEach(t => tallas[t] = 0);
   await addDoc(collection(db, "productos"), {
-    nombre: "Nuevo modelo",
+    nombre: nombre.trim(),
     fotos: ["", "", "", ""],
     tallas
   });
